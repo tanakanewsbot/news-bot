@@ -6,13 +6,15 @@ from datetime import datetime
 import os
 import time
 
+VERSION = "v4"  # Actions ログでコードバージョンを確認するため
+
 try:
     from deep_translator import GoogleTranslator
     TRANSLATOR_AVAILABLE = True
 except ImportError:
     TRANSLATOR_AVAILABLE = False
 
-# 一部サイトがデフォルトのfeedparserをブロックするためブラウザ風UAを使用
+# 一部サイトがデフォルトの feedparser UA をブロックするためブラウザ風 UA を使用
 FEEDPARSER_UA = "Mozilla/5.0 (compatible; NewsBot/1.0)"
 
 # 各媒体から取得する件数
@@ -20,10 +22,10 @@ ITEMS_PER_SOURCE = 2
 
 FEEDS = {
     "💰 金融・経済": [
-        # Bloomberg: 英語RSS（記事が取れれば和訳）
+        # Bloomberg: 英語RSS（取得できれば和訳する）
         {"url": "https://feeds.bloomberg.com/markets/news.rss",    "name": "Bloomberg",   "lang": "en"},
         {"url": "https://feeds.bloomberg.com/economics/news.rss",  "name": "Bloomberg",   "lang": "en"},
-        # 国内経済メディア（Bloomberg が0件の場合も含めて補完）
+        # 国内経済（Bloomberg が0件でも補完）
         {"url": "https://toyokeizai.net/list/feed/rss",            "name": "東洋経済",    "lang": "ja"},
         {"url": "https://www.nhk.or.jp/rss/news/cat5.xml",         "name": "NHK",         "lang": "ja"},
     ],
@@ -35,12 +37,12 @@ FEEDS = {
     "💻 テクノロジー（AI・DX・サイバー）": [
         {"url": "https://rss.itmedia.co.jp/rss/2.0/news_all.xml",                 "name": "ITmedia",       "lang": "ja"},
         {"url": "https://www.publickey1.jp/atom.xml",                              "name": "Publickey",     "lang": "ja"},
-        # ZDNet Japan は2023年終了 → INTERNET Watch で代替
+        # ZDNet Japan は2023年終了のため INTERNET Watch で代替
         {"url": "https://internet.watch.impress.co.jp/data/rss/1.0/iw/feed.rdf", "name": "INTERNET Watch","lang": "ja"},
     ],
     "🌐 海外ニュース": [
         {"url": "https://feeds.bbci.co.uk/news/world/rss.xml",  "name": "BBC",        "lang": "en"},
-        # Reuters の旧URL(feeds.reuters.com)は廃止済み → The Guardian で代替
+        # Reuters 旧URL(feeds.reuters.com)は廃止のため Guardian で代替
         {"url": "https://www.theguardian.com/world/rss",        "name": "Guardian",   "lang": "en"},
         {"url": "https://techcrunch.com/feed/",                 "name": "TechCrunch", "lang": "en"},
     ],
@@ -62,7 +64,7 @@ def translate_title(title):
 
 
 def fetch_news():
-    """各媒体から ITEMS_PER_SOURCE 件ずつ取得しバランスよく混在させる。"""
+    """各媒体から ITEMS_PER_SOURCE 件ずつ取得しカテゴリ内でバランスよく混在させる。"""
     news = {}
     for category, sources in FEEDS.items():
         print(f"\n=== {category} ===")
@@ -79,7 +81,7 @@ def fetch_news():
                 if n_entries == 0:
                     bozo_msg = ""
                     if feed.bozo:
-                        bozo_msg = f" | bozo: {getattr(feed, 'bozo_exception', '')}"
+                        bozo_msg = f"  bozo: {getattr(feed, 'bozo_exception', '')}"
                     print(f"  [{source_name}] 0件  HTTP={http_status}{bozo_msg}")
                     continue
 
@@ -107,37 +109,35 @@ def fetch_news():
 def create_email_body(news):
     today = datetime.now().strftime("%Y年%m月%d日")
     body = (
-        '<html>\n'
+        "<html>\n"
         '<body style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #333;">\n'
         f'  <h2 style="border-left: 4px solid #1a73e8; padding-left: 10px;">📰 今日のニュース　{today}</h2>\n'
     )
     for category, items in news.items():
         body += (
             f'  <h3 style="color: #444; border-bottom: 2px solid #eee; padding-bottom: 6px;">'
-            f'{category}</h3>\n'
+            f"{category}</h3>\n"
             '  <ul style="padding-left: 20px;">\n'
         )
         if items:
             for item in items:
-                # スパン背景色はメーラーによって消えるためテキスト形式（媒体名）を採用
-                source_label = (
-                    f'<span style="color:#888; font-size:12px; margin-left:8px;">'
-                    f'（{item["source"]}）</span>'
-                )
+                # HTMLタグなしのプレーンテキストで媒体名を表示（メーラー互換性を最大化）
                 body += (
-                    f'    <li style="margin-bottom: 10px;">'
+                    '    <li style="margin-bottom: 10px;">'
                     f'<a href="{item["link"]}" style="color: #1a73e8; text-decoration: none;">'
-                    f'{item["title"]}</a>{source_label}</li>\n'
+                    f'{item["title"]}</a>'
+                    f' [{item["source"]}]'
+                    "</li>\n"
                 )
         else:
             body += '    <li style="color: #999;">記事を取得できませんでした</li>\n'
-        body += '  </ul>\n'
+        body += "  </ul>\n"
 
     body += (
         '  <hr style="border: none; border-top: 1px solid #eee; margin-top: 30px;">\n'
         '  <p style="color: #aaa; font-size: 12px;">このメールはニュースボットが自動送信しています。</p>\n'
-        '</body>\n'
-        '</html>\n'
+        "</body>\n"
+        "</html>\n"
     )
     return body
 
@@ -162,6 +162,7 @@ def send_email(body):
 
 
 if __name__ == "__main__":
+    print(f"news_bot.py {VERSION} 起動")
     print("ニュースを取得中...")
     news = fetch_news()
     print("\nメールを作成中...")

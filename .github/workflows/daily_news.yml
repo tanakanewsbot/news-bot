@@ -21,6 +21,9 @@ jobs:
       - name: ライブラリをインストール
         run: pip install feedparser deep-translator
 
+      - name: RSSフィード疎通確認（ログで確認用）
+        run: python check_feeds.py
+
       - name: ニュースボットを実行
         env:
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
