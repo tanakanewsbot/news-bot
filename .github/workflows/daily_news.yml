@@ -19,7 +19,7 @@ jobs:
           python-version: '3.11'
 
       - name: ライブラリをインストール
-        run: pip install feedparser
+        run: pip install feedparser deep-translator
 
       - name: ニュースボットを実行
         env:
